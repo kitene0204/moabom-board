@@ -273,6 +273,7 @@ table.report { min-width: 320px; }
   .mcol { width: 100%; max-width: 460px; flex: none; }
 }
 @media print {
+  .comments[hidden] { display: block; }
   .floatbox, .top, .fab, .practice, .comments form, .add-section { display: none; }
   .rows .lane, .columns, .timeline, .free-wrap { overflow: visible; flex-wrap: wrap; max-height: none; }
   .card { break-inside: avoid; }

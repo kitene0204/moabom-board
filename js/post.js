@@ -116,6 +116,19 @@ function comments(post, ctx) {
     } }, name, input, h('button', { class: 'mini' }, '등록')) : null);
 }
 
+// 댓글은 접어 두고 💬를 누르면 편다. 화면을 다시 그려도 펼친 상태는 유지한다.
+const openComments = new Set();
+function commentToggle(post, box, full) {
+  if (!box) return null;
+  box.hidden = !full && !openComments.has(post.id);
+  const button = h('button', { type: 'button', class: 'react talk', 'aria-expanded': String(!box.hidden), title: '댓글 펼치기·접기', onclick: () => {
+    box.hidden = !box.hidden;
+    box.hidden ? openComments.delete(post.id) : openComments.add(post.id);
+    button.setAttribute('aria-expanded', String(!box.hidden));
+  } }, '💬 ' + (post.comments?.length || 0));
+  return button;
+}
+
 export function card(post, ctx, { draggable = false, full = false } = {}) {
   const { board } = ctx;
   const teacher = store.isTeacher();
@@ -126,6 +139,7 @@ export function card(post, ctx, { draggable = false, full = false } = {}) {
     ['🗑️ 지우기', () => confirm('이 게시물을 지울까요? 되돌릴 수 없어요.') && ctx.act(() => store.deletePost(post.id))],
   ]) }, '⋮') : null;
   const meta = board.showAuthor !== false;
+  const talk = comments(post, ctx);
   const el = h('article', { class: 'card' + (post.approved === false ? ' pending' : ''), 'data-id': post.id, 'data-color': post.color || '' },
     h('div', { class: 'card-head' + (draggable ? ' drag' : '') },
       meta ? h('span', { class: 'avatar', 'data-hue': String([...(post.author || '익')].reduce((s, c) => s + c.codePointAt(0), 0) % 6) }, [...(post.author || '익')][0]) : null,
@@ -138,8 +152,8 @@ export function card(post, ctx, { draggable = false, full = false } = {}) {
       h('button', { onclick: () => ctx.act(() => store.deletePost(post.id)) }, '거절'),
       h('button', { class: 'primary', onclick: () => ctx.act(() => store.approve(post.id, 'post')) }, '승인'),
     ] : h('small', {}, '선생님 승인을 기다리는 중')) : null,
-    h('footer', {}, reactionBar(post, ctx), board.comments === false ? null : h('small', {}, '💬 ' + (post.comments?.length || 0))),
-    comments(post, ctx));
+    h('footer', {}, reactionBar(post, ctx), commentToggle(post, talk, full)),
+    talk);
   return el;
 }
 
