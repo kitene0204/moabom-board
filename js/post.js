@@ -60,10 +60,50 @@ export function attachView(attach, board, { full = false } = {}) {
       h('img', { src: `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`, alt: '', loading: 'lazy' }), h('span', {}, '▶'));
     return box;
   }
-  const host = hostOf(attach.url);
-  return h('a', { class: 'att link', href: attach.url, target: '_blank', rel: 'noopener noreferrer' },
-    h('img', { src: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`, alt: '', loading: 'lazy' }),
-    h('span', {}, h('b', {}, host), h('small', {}, attach.url)));
+  return linkCard(attach.url);
+}
+
+// 링크 카드: 미리보기 그림(없으면 큰 아이콘) + 제목 + 주소
+const previews = new Map(Object.entries(JSON.parse(localStorage.getItem('md_og') || '{}')));
+const watcher = window.IntersectionObserver && new IntersectionObserver((entries) => {
+  entries.filter((e) => e.isIntersecting).forEach((e) => { watcher.unobserve(e.target); e.target.load(); });
+}, { rootMargin: '300px' });
+
+function linkCard(url) {
+  const host = hostOf(url);
+  const icon = h('img', { class: 'icon-only', src: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`, alt: '', loading: 'lazy' });
+  const shot = h('span', { class: 'shot' }, icon);
+  const title = h('b', {}, host);
+  const box = h('a', { class: 'att link', href: url, target: '_blank', rel: 'noopener noreferrer' },
+    shot, h('span', { class: 'link-text' }, title, h('small', {}, url)));
+  const picture = (src, next) => {
+    const img = h('img', { alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    img.addEventListener('load', () => shot.replaceChildren(img));
+    img.addEventListener('error', () => next?.());
+    img.loading = 'eager';
+    img.src = src;
+  };
+  const apply = (info) => {
+    if (info.title) title.textContent = info.title;
+    if (info.image) picture(info.image);
+  };
+  const fromPage = () => {
+    if (previews.has(url)) return apply(previews.get(url));
+    fetch('/api/og?url=' + encodeURIComponent(url)).then((r) => r.ok ? r.json() : null).then((info) => {
+      if (!info) return;
+      previews.set(url, info);
+      try { localStorage.setItem('md_og', JSON.stringify(Object.fromEntries([...previews].slice(-400)))); } catch { /* 저장 공간 부족 */ }
+      apply(info);
+    }).catch(() => {});
+  };
+  // 구글 문서·슬라이드·드라이브는 첫 장 그림을 바로 쓸 수 있다
+  const doc = url.match(/(?:docs\.google\.com\/(?:document|presentation|spreadsheets)|drive\.google\.com\/file)\/d\/([\w-]{20,})/)?.[1];
+  box.load = () => {
+    if (doc) picture(`https://drive.google.com/thumbnail?id=${doc}&sz=w640`, fromPage);
+    else fromPage();
+  };
+  watcher ? watcher.observe(box) : box.load();
+  return box;
 }
 
 // ───────── 반응 ─────────
@@ -140,7 +180,7 @@ export function card(post, ctx, { draggable = false, full = false } = {}) {
   ]) }, '⋮') : null;
   const meta = board.showAuthor !== false;
   const talk = comments(post, ctx);
-  const el = h('article', { class: 'card' + (post.approved === false ? ' pending' : ''), 'data-id': post.id, 'data-color': post.color || '' },
+  const el = h('article', { class: 'card' + (full ? ' full' : '') + (post.approved === false ? ' pending' : ''), 'data-id': post.id, 'data-color': post.color || '' },
     h('div', { class: 'card-head' + (draggable ? ' drag' : '') },
       meta ? h('span', { class: 'avatar', 'data-hue': String([...(post.author || '익')].reduce((s, c) => s + c.codePointAt(0), 0) % 6) }, [...(post.author || '익')][0]) : null,
       meta ? h('span', { class: 'who' }, h('b', {}, post.author || '익명'), h('small', {}, ago(post.createdAt))) : h('span', { class: 'who' }),
@@ -154,6 +194,13 @@ export function card(post, ctx, { draggable = false, full = false } = {}) {
     ] : h('small', {}, '선생님 승인을 기다리는 중')) : null,
     h('footer', {}, reactionBar(post, ctx), commentToggle(post, talk, full)),
     talk);
+  // 줄여서 보이는 글은 누르면 전체를 보여 준다
+  if (!full) el.addEventListener('click', (e) => {
+    if (e.target.closest('button, a, input, textarea, select, form, video, audio, iframe, img')) return;
+    if ([...el.querySelectorAll(':scope > h3, :scope > .body')].some((n) => n.scrollHeight > n.clientHeight + 1)) {
+      modal(post.subject || '게시물', card(post, ctx, { full: true }), { cls: 'wide' });
+    }
+  });
   return el;
 }
 
