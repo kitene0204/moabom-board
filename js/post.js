@@ -64,7 +64,7 @@ export function attachView(attach, board, { full = false } = {}) {
 }
 
 // 링크 카드: 미리보기 그림(없으면 큰 아이콘) + 제목 + 주소
-const previews = new Map(Object.entries(JSON.parse(localStorage.getItem('md_og') || '{}')));
+const previews = new Map(Object.entries(JSON.parse(localStorage.getItem('md_og2') || '{}')));
 const watcher = window.IntersectionObserver && new IntersectionObserver((entries) => {
   entries.filter((e) => e.isIntersecting).forEach((e) => { watcher.unobserve(e.target); e.target.load(); });
 }, { rootMargin: '300px' });
@@ -89,10 +89,10 @@ function linkCard(url) {
   };
   const fromPage = () => {
     if (previews.has(url)) return apply(previews.get(url));
-    fetch('/api/og?url=' + encodeURIComponent(url)).then((r) => r.ok ? r.json() : null).then((info) => {
+    fetch('/api/og?v=2&url=' + encodeURIComponent(url)).then((r) => r.ok ? r.json() : null).then((info) => {
       if (!info) return;
       previews.set(url, info);
-      try { localStorage.setItem('md_og', JSON.stringify(Object.fromEntries([...previews].slice(-400)))); } catch { /* 저장 공간 부족 */ }
+      try { localStorage.setItem('md_og2', JSON.stringify(Object.fromEntries([...previews].slice(-400)))); } catch { /* 저장 공간 부족 */ }
       apply(info);
     }).catch(() => {});
   };
