@@ -83,8 +83,8 @@ export function menu(anchor, items) {
   }));
 }
 
-export function download(name, text, type) {
-  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+export function download(name, data, type) {
+  const a = h('a', { href: URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

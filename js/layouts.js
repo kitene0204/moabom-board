@@ -38,7 +38,7 @@ function sectionHead(ctx, s) {
     ['🗑️ 섹션 지우기', () => confirm(`'${s.title}' 섹션을 지울까요? 안의 게시물은 첫 섹션으로 옮겨져요.`) && save(board.sections.filter((x) => x.id !== s.id))],
   ]) }, '⋯');
   return h('div', { class: 'section-head' }, h('h2', {}, s.title),
-    !board.locked || store.isTeacher() ? h('button', { class: 'icon add', 'aria-label': s.title + '에 게시', onclick: () => composer(ctx, null, { sectionId: s.id }) }, '＋') : null,
+    (!board.locked && !['read', 'comment'].includes(board.access)) || store.isTeacher() ? h('button', { class: 'icon add', 'aria-label': s.title + '에 게시', onclick: () => composer(ctx, null, { sectionId: s.id }) }, '＋') : null,
     store.isTeacher() ? more : null);
 }
 

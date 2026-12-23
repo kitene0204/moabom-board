@@ -7,6 +7,8 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 export const token = read('md_token', null) || (() => { const t = uid(); localStorage.setItem('md_token', JSON.stringify(t)); return t; })();
 let pw = sessionStorage.getItem('md_pw') || '';
 
+export const boardPass = (code) => sessionStorage.getItem('md_pass_' + code) || '';
+
 // ───────── 인터넷 저장 (Supabase) ─────────
 async function rpc(fn, args) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -29,8 +31,9 @@ const remote = {
   boards: () => rpc('md_boards_list', { p_pw: pw }),
   saveBoard: (b) => rpc('md_board_save', { p_pw: pw, p_board: b }),
   deleteBoard: (id) => rpc('md_board_delete', { p_pw: pw, p_id: id }),
-  get: (code) => rpc('md_get', { p_code: code, p_token: token, p_pw: pw || null }),
-  savePost: (code, post) => rpc('md_post_save', { p_code: code, p_token: token, p_pw: pw || null, p_post: post }),
+  // 게시판 비밀번호는 쓰는 경우에만 보낸다 (추가 SQL 실행 전에도 동작하도록)
+  get: (code) => rpc('md_get', { p_code: code, p_token: token, p_pw: pw || null, ...(boardPass(code) ? { p_pass: boardPass(code) } : {}) }),
+  savePost: (code, post) => rpc('md_post_save', { p_code: code, p_token: token, p_pw: pw || null, p_post: boardPass(code) ? { ...post, _pass: boardPass(code) } : post }),
   deletePost: (id) => rpc('md_post_delete', { p_token: token, p_pw: pw || null, p_id: id }),
   approve: (id, kind) => rpc('md_approve', { p_pw: pw, p_id: id, p_kind: kind }),
   addComment: (id, author, body) => rpc('md_comment_add', { p_token: token, p_pw: pw || null, p_post: id, p_author: author, p_body: body }),

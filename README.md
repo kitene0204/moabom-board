@@ -18,3 +18,6 @@
 - 올린 파일은 주소를 아는 사람이면 볼 수 있어요.
 
 QR 코드: qrcode-generator (MIT, Kazuhiko Arase)
+
+## 추가 기능 적용
+`supabase/update1.sql` 을 SQL Editor 에서 한 번 실행하면 방문자 권한, 게시판 비밀번호, 50MB 업로드가 켜집니다.

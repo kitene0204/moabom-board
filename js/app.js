@@ -1,8 +1,8 @@
 import { h, toast, modal, menu, ago } from './util.js';
-import { store, online } from './store.js';
+import { store, online, boardPass } from './store.js';
 import { composer, card } from './post.js';
 import { LAYOUTS, renderLayout, sortPosts, enableDrag, pickMap, addSection } from './layouts.js';
-import { defaults, settings, share, slideshow, exportBoard, importFile, duplicate, activity, details, report } from './panels.js';
+import { defaults, settings, share, slideshow, exportBoard, importFile, duplicate, activity, details, report, copy, exportExcel, markdown, allFiles, exportImage, breakout, whoIsMissing, floatTool } from './panels.js';
 
 const app = document.getElementById('app');
 const seed = String(Math.random());
@@ -83,15 +83,15 @@ async function home() {
   };
   const importer = () => {
     const note = h('p', {}, '');
-    const input = h('input', { type: 'file', accept: '.csv,.json', onchange: async () => {
+    const input = h('input', { type: 'file', accept: '.zip,.csv,.json', onchange: async () => {
       input.disabled = true;
       try {
         const r = await importFile(input.files[0], (t) => { note.textContent = t; });
-        note.textContent = `${r.total}개를 옮겼어요.` + (r.failed ? ` 그중 ${r.failed}개의 파일은 옮기지 못해 원래 패들렛 주소로 남겼어요.` : '');
+        note.textContent = `${r.total}개를 옮겼어요.` + (r.dropped ? ` 200MB 넘는 파일 ${r.dropped}개는 뺐어요.` : '') + (r.failed ? ` 그중 ${r.failed}개의 파일은 옮기지 못해 원래 패들렛 주소로 남겼어요.` : '');
         note.after(h('button', { class: 'primary', onclick: () => { m.close(); location.hash = '#/b/' + r.board.code; } }, '게시판 열기'));
       } catch (e) { note.textContent = e.message; input.disabled = false; }
     } });
-    const m = modal('가져오기', [h('p', {}, '패들렛에서 [공유 → 내보내기 → CSV]로 받은 파일, 또는 모아봄 백업(.json)을 골라 주세요.'), input, note]);
+    const m = modal('가져오기', [h('p', {}, '패들렛에서 [공유 → CSV로 내보내기]로 받은 ZIP 파일을 그대로 골라 주세요. CSV·모아봄 백업(.json)도 돼요.'), input, note]);
   };
   const joinDialog = () => modal('합류하기', joinForm);
   const newFolder = () => {
@@ -168,6 +168,14 @@ async function openBoard(code) {
       app.replaceChildren(h('header', { class: 'top' }, logo()), h('main', { class: 'welcome' }, h('h1', {}, '게시판을 찾을 수 없어요'), h('p', {}, '코드를 다시 확인해 주세요.')));
       return;
     }
+    if (data.locked_by_pass) {
+      clearInterval(timer);
+      const input = h('input', { type: 'password', placeholder: '게시판 비밀번호', 'aria-label': '게시판 비밀번호' });
+      app.replaceChildren(h('header', { class: 'top' }, logo()), h('main', { class: 'welcome' }, h('div', { class: 'login' }, h('h1', {}, '비밀번호가 있는 게시판이에요'),
+        h('form', { class: 'join', onsubmit: (e) => { e.preventDefault(); sessionStorage.setItem('md_pass_' + code, input.value); route(); } }, input, h('button', { class: 'primary' }, '들어가기')),
+        boardPass(code) ? h('p', {}, '비밀번호가 맞지 않아요') : null)));
+      return;
+    }
     const sig = JSON.stringify(data);
     if (!force && sig === me.sig) return;
     me.sig = sig; me.board = { ...defaults(), ...data.board }; me.posts = data.posts;
@@ -188,12 +196,12 @@ async function openBoard(code) {
     fill();
   };
   app.replaceChildren(h('p', { class: 'empty' }, '불러오는 중…'));
-  try { await me.refresh(true); } catch (e) { toast(e.message); }
   timer = setInterval(() => {
     const typing = document.activeElement?.matches('input,textarea,select');
     const playing = [...document.querySelectorAll('video,audio')].some((x) => !x.paused) || document.querySelector('iframe.yt,.menu,.overlay');
     if (!document.hidden && !me.busy && !typing && !playing) me.refresh(me.board?.layout !== 'map' && false).catch(() => {});
   }, online ? 4000 : 2000);
+  try { await me.refresh(true); } catch (e) { toast(e.message); }
 }
 
 function visible() {
@@ -218,6 +226,14 @@ function draw() {
     (teacher || !board.copyProtect) && ['📊 CSV로 내보내기', () => exportBoard(board, ctx.posts, 'csv')],
     (teacher || !board.copyProtect) && ['💾 백업 파일 저장', () => exportBoard(board, ctx.posts, 'json')],
     ['🖨️ 인쇄 / PDF', () => print()],
+    (teacher || !board.copyProtect) && ['📗 Excel로 내보내기', () => exportExcel(ctx.board, ctx.posts)],
+    (teacher || !board.copyProtect) && ['🖼️ 이미지로 내보내기', () => exportImage(ctx.board, app.querySelector('main.board'))],
+    (teacher || !board.copyProtect) && ['📦 모든 파일 내려받기', () => allFiles(ctx.board, ctx.posts)],
+    (teacher || !board.copyProtect) && ['📝 마크다운으로 복사', () => copy(markdown(ctx.board, ctx.posts), '마크다운을 복사했어요')],
+    teacher && ['🎲 발표 뽑기', () => floatTool('발표 뽑기', 'https://kitene0204.github.io/choice/')],
+    teacher && ['⏱️ 타이머', () => floatTool('타이머', 'https://kitene0204.github.io/timer/')],
+    teacher && ['🙋 안 올린 사람 확인', () => whoIsMissing(ctx.board, ctx.posts)],
+    teacher && ['👥 소회의실 만들기', () => breakout(ctx.board).catch((e) => toast(e.message))],
     ['⛶ 전체화면', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()],
     teacher && ['📄 복제 (게시물까지)', async () => { try { toast('복제하는 중…'); location.hash = '#/b/' + (await duplicate(ctx.board, ctx.posts, true)).code; } catch (e) { toast(e.message); } }],
     teacher && ['🔔 활동 보기', () => activity(ctx.posts)],
@@ -248,7 +264,7 @@ function draw() {
   const title = h('div', { class: 'title' }, board.icon ? h('span', { class: 'bicon' }, board.icon) : null,
     h('div', {}, h('h1', {}, board.title), board.description ? h('p', {}, board.description) : null));
   const main = h('main', { class: 'board' });
-  const fab = !board.locked || teacher ? h('button', { class: 'fab', onclick: () => composer(ctx) }, '＋ 게시') : h('span', { class: 'fab locked' }, '🔒 잠김');
+  const fab = !teacher && ['read', 'comment'].includes(board.access) ? '' : !board.locked || teacher ? h('button', { class: 'fab', onclick: () => composer(ctx) }, '＋ 게시') : h('span', { class: 'fab locked' }, '🔒 잠김');
 
   const scroll = [scrollX, scrollY];
   const lanes = [...app.querySelectorAll('.lane,.free-wrap,.columns,.table-wrap,.timeline')].map((x) => [x.scrollLeft, x.scrollTop]);

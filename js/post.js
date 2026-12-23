@@ -107,7 +107,7 @@ function comments(post, ctx) {
     c.approved === false ? (teacher ? h('button', { class: 'mini', onclick: () => ctx.act(() => store.approve(c.id, 'comment')) }, '승인') : h('small', {}, '승인 기다리는 중')) : null,
     teacher || c.mine ? h('button', { class: 'mini', 'aria-label': '댓글 지우기', onclick: () => confirm('댓글을 지울까요?') && ctx.act(() => store.deleteComment(c.id)) }, '✕') : null));
   return h('div', { class: 'comments' }, list,
-    (!board.locked || teacher) ? h('form', { onsubmit: (e) => {
+    ((!board.locked && board.access !== 'read') || teacher) ? h('form', { onsubmit: (e) => {
       e.preventDefault();
       if (!input.value.trim()) return;
       localStorage.setItem('md_name', name.value.trim());
@@ -119,7 +119,7 @@ function comments(post, ctx) {
 export function card(post, ctx, { draggable = false, full = false } = {}) {
   const { board } = ctx;
   const teacher = store.isTeacher();
-  const can = teacher || (post.mine && !board.locked);
+  const can = teacher || (post.mine && !board.locked && !['read', 'comment'].includes(board.access));
   const more = can ? h('button', { class: 'icon more', 'aria-label': '게시물 메뉴', onclick: () => menu(more, [
     ['✏️ 고치기', () => composer(ctx, post)],
     ...POST_COLORS.map((c, i) => [['⬜ 흰색', '🟥 빨강', '🟧 주황', '🟨 노랑', '🟩 초록', '🟦 파랑', '🟪 보라'][i], () => ctx.act(() => store.savePost(board.code, { id: post.id, color: c }))]),

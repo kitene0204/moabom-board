@@ -188,6 +188,20 @@ td.body { white-space: pre-wrap; }
   .side-list button { min-height: 40px; gap: 6px; border: 1px solid var(--color-line); border-radius: 20px; }
 }
 
+/* 떠 있는 작은 창 (QR, 발표 뽑기, 타이머) */
+.floatbox { position: fixed; right: 16px; top: 80px; z-index: 35; display: flex; flex-direction: column; width: 260px; height: 320px; min-width: 180px; min-height: 200px; max-width: calc(100vw - 16px); max-height: 85dvh; resize: both; overflow: hidden; border-radius: 14px; border: 1px solid var(--color-line); background: var(--color-card); color: var(--color-ink); box-shadow: 0 8px 30px var(--color-shadow); }
+.floatbox.tool-box { width: 420px; height: 560px; }
+.floatbox.moving iframe { pointer-events: none; }
+.floatbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 2px 10px; cursor: move; touch-action: none; user-select: none; }
+.floatbox-bar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.floatbox-frame { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.floatbox-frame iframe { flex: 1; width: 100%; border: 0; }
+.floatbox-frame a { padding: 4px; text-align: center; font-size: .85rem; color: var(--color-sub); }
+.floatqr-body { display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; }
+.floatqr-body img.qr { flex: 1; min-height: 0; width: 100%; object-fit: contain; image-rendering: pixelated; }
+.floatqr-body b { font-size: 1.2rem; letter-spacing: .08em; }
+.floatqr-win { display: flex; flex-direction: column; height: 100dvh; min-height: 0; background: var(--color-card); }
+
 /* 창 */
 .overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--color-shade); }
 .modal { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; border-radius: 18px; background: var(--color-card); color: var(--color-ink); }
@@ -259,7 +273,7 @@ table.report { min-width: 320px; }
   .mcol { width: 100%; max-width: 460px; flex: none; }
 }
 @media print {
-  .top, .fab, .practice, .comments form, .add-section { display: none; }
+  .floatbox, .top, .fab, .practice, .comments form, .add-section { display: none; }
   .rows .lane, .columns, .timeline, .free-wrap { overflow: visible; flex-wrap: wrap; max-height: none; }
   .card { break-inside: avoid; }
 }
