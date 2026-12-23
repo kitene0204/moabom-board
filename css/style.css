@@ -93,6 +93,9 @@ img.att { max-height: 420px; object-fit: contain; cursor: zoom-in; }
 .att.link .shot img.icon-only { width: 64px; height: 64px; object-fit: contain; }
 .att.link .link-text { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; background: var(--color-card); }
 .att.link :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card, .card > .att { min-width: 0; }
+.att.link .shot { min-width: 0; min-height: 0; position: relative; }
+.att.link .shot img:not(.icon-only) { position: absolute; inset: 0; }
 /* 줄 지어 놓는 화면에서는 카드 크기를 비슷하게 맞춘다 */
 .card:not(.full) > h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .card:not(.full) > .body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; cursor: pointer; }
