@@ -87,7 +87,7 @@ async function home() {
       input.disabled = true;
       try {
         const r = await importFile(input.files[0], (t) => { note.textContent = t; });
-        note.textContent = `${r.total}개를 옮겼어요.` + (r.dropped ? ` 200MB 넘는 파일 ${r.dropped}개는 뺐어요.` : '') + (r.failed ? ` 그중 ${r.failed}개의 파일은 옮기지 못해 원래 패들렛 주소로 남겼어요.` : '');
+        note.textContent = `${r.total}개를 옮겼어요.` + (r.linked ? ` 큰 파일·설치 프로그램 ${r.linked}개는 링크만 남겼어요.` : '') + (r.dropped ? ` 200MB 넘는 파일 ${r.dropped}개는 뺐어요.` : '') + (r.skipped ? ` 글·댓글 ${r.skipped}개는 옮기지 못했어요.` : '') + (r.failed ? ` 그중 ${r.failed}개의 파일은 옮기지 못해 원래 패들렛 주소로 남겼어요.` : '');
         note.after(h('button', { class: 'primary', onclick: () => { m.close(); location.hash = '#/b/' + r.board.code; } }, '게시판 열기'));
       } catch (e) { note.textContent = e.message; input.disabled = false; }
     } });

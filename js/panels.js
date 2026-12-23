@@ -257,16 +257,19 @@ export async function fromZip(file) {
 }
 
 // 패들렛에 있는 파일은 구독을 끊으면 사라질 수 있어 가능한 것은 옮겨 담는다.
-// 200MB 넘는 파일은 빼고, 한 파일 한도를 넘는 것은 원래 주소로 남긴다.
+// 저장 공간을 아끼려고 200MB 넘는 파일은 빼고, 5MB 넘는 파일과 설치 프로그램·압축파일은 원래 주소만 남긴다.
+const COPY_MAX_MB = 5;
+const LINK_ONLY = /\.(exe|msi|zip|apk|dmg|7z|rar)$/i;
 async function copyFile(attach) {
   if (!attach || attach.type === 'link' || !/padlet/i.test(attach.url)) return { attach, ok: true };
+  if (LINK_ONLY.test(attach.name || attach.url.split('?')[0])) return { attach, ok: true, linked: true };
   try {
     const stop = new AbortController();
     const res = await fetch(attach.url, { signal: stop.signal });
     if (!res.ok) throw 0;
     const size = Number(res.headers.get('content-length') || 0);
     if (size > 200 * 1048576) { stop.abort(); return { attach: null, ok: true, dropped: true }; }
-    if (size > MAX_FILE_MB * 1048576) { stop.abort(); throw 0; }
+    if (size > COPY_MAX_MB * 1048576) { stop.abort(); return { attach, ok: true, linked: true }; }
     const blob = await res.blob();
     const file = await prepareFile(new File([blob], attach.name || 'file', { type: blob.type }));
     return { attach: { type: kindOf(file), url: await store.upload(file), name: file.name, size: file.size }, ok: true };
@@ -278,17 +281,23 @@ export async function importFile(file, progress) {
     : /\.json$/i.test(file.name) ? JSON.parse(await file.text()) : fromCsv(await file.text(), file.name.replace(/\.\w+$/, ''));
   const { id, code, createdAt, count, pending, ...rest } = data.board;
   const board = await store.saveBoard({ ...defaults(), ...rest });
-  let failed = 0, dropped = 0;
+  let failed = 0, dropped = 0, linked = 0, skipped = 0;
   for (const [i, p] of data.posts.entries()) {
     progress(`${i + 1} / ${data.posts.length} 옮기는 중…`);
     const { id: _, boardId, comments, reactions, approved, mine, updatedAt, ...post } = p;
     const copied = await copyFile(post.attach);
     if (!copied.ok) failed++;
     if (copied.dropped) dropped++;
-    const newId = await store.savePost(board.code, { ...post, attach: copied.attach });
-    for (const c of comments || []) await store.addComment(newId, c.author, c.body);
+    if (copied.linked) linked++;
+    // 하나가 실패해도 나머지는 계속 옮긴다
+    try {
+      const newId = await store.savePost(board.code, { ...post, body: (post.body || '').slice(0, 20000), attach: copied.attach });
+      for (const c of comments || []) {
+        if (c.body?.trim()) await store.addComment(newId, c.author, c.body.slice(0, 2000)).catch(() => skipped++);
+      }
+    } catch { skipped++; }
   }
-  return { board, total: data.posts.length, failed, dropped };
+  return { board, total: data.posts.length, failed, dropped, linked, skipped };
 }
 
 // ───────── 추가 옵션 ─────────
