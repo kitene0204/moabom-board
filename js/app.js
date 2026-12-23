@@ -1,4 +1,4 @@
-import { h, toast, modal, menu } from './util.js';
+import { h, toast, modal, menu, ago } from './util.js';
 import { store, online } from './store.js';
 import { composer, card } from './post.js';
 import { LAYOUTS, renderLayout, sortPosts, enableDrag, pickMap, addSection } from './layouts.js';
@@ -21,37 +21,56 @@ function route() {
   code ? openBoard(code) : home();
 }
 
-// ───────── 첫 화면 ─────────
-async function home() {
-  Object.assign(document.body.dataset, { theme: localStorage.getItem('md_theme') || 'light', bg: 'plain', font: 'sans' });
-  document.body.style.backgroundImage = '';
-  document.body.classList.remove('nocopy');
-  document.title = '모아봄';
-  const themeBtn = h('button', { class: 'tool', 'aria-label': '밝기 바꾸기', onclick: () => {
+// ───────── 첫 화면 (패들렛 대시보드 모양) ─────────
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+let sortBy = 'new';
+let finding = '';
+
+function topBar(teacher, actions = {}) {
+  const theme = h('button', { class: 'round', 'aria-label': '밝기 바꾸기', onclick: () => {
     const t = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
     localStorage.setItem('md_theme', t); document.body.dataset.theme = t;
   } }, '🌓');
-  const head = h('header', { class: 'top' }, logo(), h('div', { class: 'tools' }, themeBtn,
-    online && store.isTeacher() ? h('button', { class: 'tool', onclick: () => { store.logout(); home(); } }, '나가기') : null));
+  return h('header', { class: 'top home-top' }, logo(),
+    teacher ? h('nav', {},
+      h('button', { class: 'nav on', onclick: () => { shelf = 'mine'; home(); } }, '홈'), h('i', {}, '/'),
+      h('button', { class: 'nav', onclick: actions.join }, '합류하기'), h('i', {}, '/'),
+      h('button', { class: 'nav make', onclick: actions.make }, '+ 만들기')) : null,
+    h('div', { class: 'tools' }, theme,
+      teacher && online ? h('button', { class: 'round', 'aria-label': '나가기', onclick: () => { store.logout(); home(); } }, '🚪') : null));
+}
+
+async function home() {
+  Object.assign(document.body.dataset, { theme: localStorage.getItem('md_theme') || 'dark', bg: 'plain', font: 'sans' });
+  document.body.style.backgroundImage = '';
+  document.body.classList.remove('nocopy');
+  document.title = '모아봄';
 
   const join = h('input', { placeholder: '게시판 코드 입력', maxlength: 40, 'aria-label': '게시판 코드' });
   const joinForm = h('form', { class: 'join', onsubmit: (e) => { e.preventDefault(); const c = join.value.trim().toLowerCase(); if (c) location.hash = '#/b/' + encodeURIComponent(c); } },
-    join, h('button', { class: 'primary' }, '들어가기'));
+    join, h('button', { class: 'primary' }, '합류하기'));
 
   if (!store.isTeacher()) {
-    const pw = h('input', { type: 'password', placeholder: '선생님 비밀번호', autocomplete: 'current-password' });
-    app.replaceChildren(head, h('main', { class: 'welcome' }, h('h1', {}, '우리 반 생각을 모아서 봐요'), joinForm,
+    const pw = h('input', { type: 'password', placeholder: '선생님 비밀번호', autocomplete: 'current-password', 'aria-label': '선생님 비밀번호' });
+    app.replaceChildren(topBar(false), h('main', { class: 'welcome' }, h('div', { class: 'login' },
+      h('img', { src: 'favicon.svg', alt: '' }), h('h1', {}, '우리 반 생각을 모아서 봐요'),
+      h('h2', {}, '게시판에 합류하기'), joinForm,
+      h('p', { class: 'or' }, '선생님'),
       h('form', { class: 'join', onsubmit: async (e) => {
         e.preventDefault();
         try { if (await store.login(pw.value)) home(); else toast('비밀번호가 맞지 않아요'); } catch (err) { toast(err.message); }
-      } }, pw, h('button', {}, '선생님 들어가기'))));
+      } }, pw, h('button', {}, '로그인')))));
     return;
   }
 
   let boards = [];
   try { boards = await store.boards(); } catch (e) { toast(e.message); }
+  if (location.hash.startsWith('#/b/')) return;
   const create = async (extra = {}) => {
-    try { const b = await store.saveBoard({ ...defaults(), ...extra }); location.hash = '#/b/' + b.code; } catch (e) { toast(e.message); }
+    try {
+      const folder = shelf.startsWith('f:') ? shelf.slice(2) : '';
+      const b = await store.saveBoard({ ...defaults(), folder, ...extra }); location.hash = '#/b/' + b.code;
+    } catch (e) { toast(e.message); }
   };
   const chooser = () => {
     const title = h('input', { placeholder: '게시판 제목', maxlength: 80 });
@@ -74,26 +93,68 @@ async function home() {
     } });
     const m = modal('가져오기', [h('p', {}, '패들렛에서 [공유 → 내보내기 → CSV]로 받은 파일, 또는 모아봄 백업(.json)을 골라 주세요.'), input, note]);
   };
+  const joinDialog = () => modal('합류하기', joinForm);
+  const newFolder = () => {
+    const name = prompt('새 폴더 이름')?.trim().slice(0, 30);
+    if (!name) return;
+    localStorage.setItem('md_folders', JSON.stringify([...new Set([...load('md_folders'), name])]));
+    shelf = 'f:' + name; home();
+  };
 
   const put = async (b, change) => { try { await store.saveBoard({ ...b, ...change }); home(); } catch (e) { toast(e.message); } };
-  const shown = boards.filter((b) => shelf === 'trash' ? b.trashed : !b.trashed && (shelf !== 'fav' || b.favorite) && (shelf !== 'tpl' || b.template));
-  const shelves = h('div', { class: 'seg' }, [['mine', '내가 만든'], ['fav', '★ 즐겨찾기'], ['tpl', '템플릿'], ['trash', '🗑️ 휴지통']].map(([v, l]) =>
-    h('button', { class: shelf === v ? 'on' : '', onclick: () => { shelf = v; home(); } }, l)));
+  const folders = [...new Set([...load('md_folders'), ...boards.map((b) => b.folder).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ko'));
+  const recent = load('md_recent');
 
   const tile = (b) => {
-    const more = h('button', { class: 'icon', 'aria-label': b.title + ' 메뉴', onclick: () => menu(more, [
-      !b.trashed && ['📄 복제하기 (틀만)', async () => { try { await duplicate(b, [], false); home(); } catch (e) { toast(e.message); } }],
-      !b.trashed && [b.favorite ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기', () => put(b, { favorite: !b.favorite })],
-      !b.trashed && ['🗑️ 휴지통으로', () => put(b, { trashed: true })],
-      b.trashed && ['↩ 되살리기', () => put(b, { trashed: false })],
-      b.trashed && ['❌ 완전히 지우기', async () => { if (confirm(`'${b.title}' 게시판과 게시물 ${b.count}개를 완전히 지울까요? 되돌릴 수 없어요.`)) { await store.deleteBoard(b.id); home(); } }],
+    const more = h('button', { class: 'icon', 'aria-label': b.title + ' 메뉴', onclick: () => menu(more, b.trashed ? [
+      ['↩ 되살리기', () => put(b, { trashed: false })],
+      ['❌ 완전히 지우기', async () => { if (confirm(`'${b.title}' 게시판과 게시물 ${b.count}개를 완전히 지울까요? 되돌릴 수 없어요.`)) { await store.deleteBoard(b.id); home(); } }],
+    ] : [
+      ['🔗 공유', () => share(b)],
+      ['📄 복제하기 (틀만)', async () => { try { await duplicate(b, [], false); home(); } catch (e) { toast(e.message); } }],
+      [b.favorite ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기', () => put(b, { favorite: !b.favorite })],
+      ...folders.filter((f) => f !== b.folder).map((f) => ['📁 ' + f + ' 에 넣기', () => put(b, { folder: f })]),
+      b.folder && ['📂 폴더에서 빼기', () => put(b, { folder: '' })],
+      ['🗑️ 휴지통으로', () => put(b, { trashed: true })],
     ]) }, '⋮');
-    return h('div', { class: 'tile' }, h('a', { class: 'thumb', href: '#/b/' + b.code, 'data-bg': b.bg, 'aria-label': b.title }, b.icon || ''),
-      h('div', {}, h('span', {}, h('b', {}, b.title), h('small', {}, `게시물 ${b.count}개` + (b.pending ? ` · 승인 대기 ${b.pending}` : ''))), more));
+    const thumb = h('a', { class: 'thumb', href: '#/b/' + b.code, 'data-bg': b.bg, 'aria-label': b.title }, b.icon || '');
+    if (b.bgImage) store.resolve(b.bgImage).then((u) => { if (u) thumb.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; });
+    return h('div', { class: 'tile' }, thumb, h('div', {}, h('span', {}, h('b', {}, b.title),
+      h('small', {}, `${me} • ${ago(b.createdAt)}` + (b.pending ? ` • 승인 대기 ${b.pending}` : ''))), more));
   };
-  app.replaceChildren(head, h('main', { class: 'dash' }, practice(), joinForm,
-    h('div', { class: 'dash-head' }, shelves, h('button', { onclick: importer }, '⬇ 가져오기')),
-    h('div', { class: 'tiles' }, shelf !== 'mine' ? null : h('div', { class: 'tile' }, h('button', { class: 'thumb new', onclick: chooser }, '＋'), h('div', {}, h('b', {}, '새 게시판 만들기'))), shown.map(tile))));
+
+  const me = localStorage.getItem('md_name') || '선생님';
+  const rename = () => { const n = prompt('화면에 보일 이름', me); if (n?.trim()) { localStorage.setItem('md_name', n.trim().slice(0, 30)); home(); } };
+  const title = h('h1');
+  const grid = h('div', { class: 'tiles' });
+  const fill = () => {
+    let list = boards.filter((b) => shelf === 'trash' ? b.trashed : !b.trashed);
+    if (shelf === 'fav') list = list.filter((b) => b.favorite);
+    if (shelf === 'tpl') list = list.filter((b) => b.template);
+    if (shelf === 'recent') list = recent.map((c) => list.find((b) => b.code === c)).filter(Boolean);
+    if (shelf.startsWith('f:')) list = list.filter((b) => b.folder === shelf.slice(2));
+    if (finding) list = list.filter((b) => (b.title + ' ' + (b.description || '')).toLowerCase().includes(finding.toLowerCase()));
+    if (shelf !== 'recent') list.sort((a, b) => sortBy === 'name' ? a.title.localeCompare(b.title, 'ko') : new Date(b.createdAt) - new Date(a.createdAt));
+    const canMake = !finding && (shelf === 'mine' || shelf.startsWith('f:'));
+    grid.replaceChildren(...(canMake ? [h('div', { class: 'tile' }, h('button', { class: 'thumb new', 'aria-label': '새 게시판 만들기', onclick: chooser }, '＋'), h('div', {}, h('b', {}, '게시판 만들기')))] : []),
+      ...list.map(tile));
+    if (!list.length && !canMake) grid.append(h('p', { class: 'empty' }, '게시판이 없어요'));
+  };
+
+  const item = (key, icon, label, fn) => h('button', { class: shelf === key ? 'on' : '', onclick: fn || (() => { shelf = key; home(); }) }, h('span', {}, icon), label);
+  const sortBox = h('div', { class: 'sorts' }, [['name', '이름'], ['new', '최신순']].map(([v, l]) =>
+    h('button', { class: sortBy === v ? 'on' : '', onclick: (e) => { sortBy = v; [...sortBox.children].forEach((x) => x.classList.toggle('on', x === e.currentTarget)); fill(); } }, l)));
+  title.textContent = { mine: '내가 만든', recent: '최근', trash: '휴지통', fav: '즐겨찾기', tpl: '템플릿' }[shelf] || shelf.slice(2);
+  const side = h('aside', {},
+    h('button', { class: 'hello', title: '이름 바꾸기', onclick: rename }, h('b', {}, `안녕하세요 ${me}${me.endsWith('님') ? '' : ' 님'}`), h('small', {}, '지금 이 순간을 즐기자!')),
+    h('input', { type: 'search', class: 'find', placeholder: '🔍 게시판 검색', value: finding, 'aria-label': '게시판 검색', oninput: (e) => { finding = e.target.value; fill(); } }),
+    h('div', { class: 'side-list' }, item('recent', '🕘', '최근'), item('mine', '✂️', '내가 만든'), item('trash', '🗑️', '휴지통')),
+    h('small', { class: 'label' }, '북마크'),
+    h('div', { class: 'side-list' }, item('fav', '💟', '즐겨찾기'), boards.some((b) => b.template && !b.trashed) ? item('tpl', '📐', '템플릿') : null, item('import', '📥', '가져오기', importer),
+      folders.map((f) => item('f:' + f, '📁', f)), item('newfolder', '➕', '새 폴더', newFolder)));
+  fill();
+  app.replaceChildren(topBar(true, { make: chooser, join: joinDialog }),
+    h('div', { class: 'dash' }, side, h('main', {}, practice(), h('div', { class: 'dash-head' }, title, sortBox), grid)));
 }
 
 // ───────── 게시판 ─────────
@@ -110,6 +171,7 @@ async function openBoard(code) {
     const sig = JSON.stringify(data);
     if (!force && sig === me.sig) return;
     me.sig = sig; me.board = { ...defaults(), ...data.board }; me.posts = data.posts;
+    localStorage.setItem('md_recent', JSON.stringify([code, ...load('md_recent').filter((c) => c !== code)].slice(0, 12)));
     draw();
   };
   me.act = async (fn) => {
