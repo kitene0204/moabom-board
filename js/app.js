@@ -213,7 +213,7 @@ function visible() {
 function draw() {
   const { board } = ctx;
   const teacher = store.isTeacher();
-  Object.assign(document.body.dataset, { theme: board.theme, bg: board.bg, font: board.font, size: board.postSize });
+  Object.assign(document.body.dataset, { theme: board.theme, bg: board.bg, font: board.font, size: board.postSize, cards: board.cardSize });
   document.body.classList.toggle('nocopy', board.copyProtect && !teacher);
   document.title = board.title + ' · 모아봄';
   if (board.bgImage) store.resolve(board.bgImage).then((u) => { document.body.style.backgroundImage = u ? `url("${u.replace(/"/g, '%22')}")` : ''; });
