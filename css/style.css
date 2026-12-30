@@ -211,6 +211,7 @@ td.body { white-space: pre-wrap; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 24px 16px; }
 .tile .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 2/1; border-radius: 10px; font-size: 2.4rem; text-decoration: none; background-size: cover; background-position: center; }
 .tile .new { border: 1px dashed var(--color-sub); background: repeating-radial-gradient(circle at 100% 130%, var(--color-field) 0 26px, var(--color-line) 26px 48px); }
+.tile .thumb .label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 86%; padding: 6px 12px; border-radius: 10px; background: var(--color-card); color: var(--color-ink); font-size: 1rem; font-weight: 700; text-align: center; }
 .tile > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; padding-top: 8px; }
 .tile > div > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 @media (max-width: 760px) {

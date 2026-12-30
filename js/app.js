@@ -1,5 +1,5 @@
-import { h, toast, modal, menu, ago } from './util.js';
-import { store, online, boardPass } from './store.js';
+import { h, toast, modal, menu, ago, safeUrl, youtubeId } from './util.js';
+import { store, prepareFile, online, boardPass } from './store.js';
 import { composer, card } from './post.js';
 import { LAYOUTS, renderLayout, sortPosts, enableDrag, pickMap, addSection } from './layouts.js';
 import { defaults, settings, share, slideshow, exportBoard, importFile, duplicate, activity, details, report, copy, exportExcel, markdown, allFiles, exportImage, breakout, whoIsMissing, floatTool } from './panels.js';
@@ -9,6 +9,24 @@ const seed = String(Math.random());
 let shelf = 'mine';
 let ctx = null;
 let timer = null;
+
+// 표지를 직접 넣지 않은 게시판은 안에 올라온 첫 사진(유튜브는 미리보기 그림)을 쓴다
+const autoCovers = new Map();
+function autoCover(b) {
+  const key = b.code + ':' + b.count;
+  if (!autoCovers.has(key)) {
+    autoCovers.set(key, b.count === 0 ? Promise.resolve('') : store.get(b.code).then((d) => {
+      for (const { approved, attach: a } of d?.posts || []) {
+        if (approved === false || !a?.url || !safeUrl(a.url)) continue;
+        if (a.type === 'image') return a.url;
+        const yt = youtubeId(a.url);
+        if (yt) return `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`;
+      }
+      return '';
+    }).catch(() => { autoCovers.delete(key); return ''; }));
+  }
+  return autoCovers.get(key);
+}
 
 const logo = () => h('a', { class: 'logo', href: './', onclick: (e) => { e.preventDefault(); location.hash = ''; route(); } },
   h('img', { src: 'favicon.svg', alt: '' }), h('span', {}, '모아봄'));
@@ -105,20 +123,31 @@ async function home() {
   const folders = [...new Set([...load('md_folders'), ...boards.map((b) => b.folder).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ko'));
   const recent = load('md_recent');
 
+  // 목록에 보이는 표지(썸네일) 사진을 고른다
+  const pickCover = (b) => h('input', { type: 'file', accept: 'image/*', onchange: async (e) => {
+    try { toast('사진 올리는 중…'); await put(b, { cover: await store.upload(await prepareFile(e.target.files[0])) }); } catch (err) { toast(err.message); }
+  } }).click();
   const tile = (b) => {
     const more = h('button', { class: 'icon', 'aria-label': b.title + ' 메뉴', onclick: () => menu(more, b.trashed ? [
       ['↩ 되살리기', () => put(b, { trashed: false })],
       ['❌ 완전히 지우기', async () => { if (confirm(`'${b.title}' 게시판과 게시물 ${b.count}개를 완전히 지울까요? 되돌릴 수 없어요.`)) { await store.deleteBoard(b.id); home(); } }],
     ] : [
       ['🔗 공유', () => share(b)],
+      ['🖼️ 표지 사진 넣기', () => pickCover(b)],
+      b.cover && ['🚫 표지 사진 빼기', () => put(b, { cover: '' })],
       ['📄 복제하기 (틀만)', async () => { try { await duplicate(b, [], false); home(); } catch (e) { toast(e.message); } }],
       [b.favorite ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기', () => put(b, { favorite: !b.favorite })],
       ...folders.filter((f) => f !== b.folder).map((f) => ['📁 ' + f + ' 에 넣기', () => put(b, { folder: f })]),
       b.folder && ['📂 폴더에서 빼기', () => put(b, { folder: '' })],
       ['🗑️ 휴지통으로', () => put(b, { trashed: true })],
     ]) }, '⋮');
-    const thumb = h('a', { class: 'thumb', href: '#/b/' + b.code, 'data-bg': b.bg, 'aria-label': b.title }, b.icon || '');
-    if (b.bgImage) store.resolve(b.bgImage).then((u) => { if (u) thumb.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; });
+    const thumb = h('a', { class: 'thumb', href: '#/b/' + b.code, 'data-bg': b.bg || 'mint', 'aria-label': b.title }, b.cover ? '' : h('span', { class: 'label' }, (b.icon ? b.icon + ' ' : '') + b.title));
+    const paint = async (url) => {
+      const u = url && await store.resolve(url);
+      if (u) { thumb.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; thumb.replaceChildren(); }
+    };
+    if (b.cover) paint(b.cover);
+    else autoCover(b).then((u) => paint(u || b.bgImage));
     return h('div', { class: 'tile' }, thumb, h('div', {}, h('span', {}, h('b', {}, b.title),
       h('small', {}, `${me} • ${ago(b.createdAt)}` + (b.pending ? ` • 승인 대기 ${b.pending}` : ''))), more));
   };

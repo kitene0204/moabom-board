@@ -10,7 +10,7 @@ export const BACKGROUNDS = ['plain', 'mint', 'cream', 'sky', 'pink', 'lavender',
 export const FONTS = [['sans', '고딕'], ['serif', '명조'], ['round', '둥근'], ['hand', '손글씨']];
 
 export const defaults = () => ({
-  title: '새 게시판', description: '', icon: '', bg: 'mint', bgImage: '', theme: 'light', font: 'sans', postSize: 'standard', cardSize: 'same',
+  title: '새 게시판', description: '', icon: '', bg: 'mint', bgImage: '', theme: 'light', font: 'sans', cover: '', postSize: 'standard', cardSize: 'same',
   layout: 'wall', groupBySection: true, sections: [], sort: 'manual', newPos: 'first', showAuthor: true, comments: true,
   commentNames: true, access: 'write', pass: '', reaction: 'like', moderation: 'none', copyProtect: false, locked: false,
   fields: { subject: true, body: true, attach: true },
@@ -38,9 +38,14 @@ export function settings(board, onSave) {
     try { set('bgImage', await store.upload(await prepareFile(e.target.files[0]))); toast('배경을 바꿨어요'); } catch (err) { toast(err.message); }
   } });
 
+  const coverFile = h('input', { type: 'file', accept: 'image/*', 'aria-label': '표지 사진', onchange: async (e) => {
+    try { set('cover', await store.upload(await prepareFile(e.target.files[0]))); toast('표지를 바꿨어요'); } catch (err) { toast(err.message); }
+  } });
+
   modal('설정', [
     h('h4', {}, '머리글'),
-    h('div', { class: 'group' }, row('제목', text('title', '제목', 80)), row('설명', text('description', '설명', 200)), row('아이콘', text('icon', '이모지 (예: 📌)', 4))),
+    h('div', { class: 'group' }, row('제목', text('title', '제목', 80)), row('설명', text('description', '설명', 200)), row('아이콘', text('icon', '이모지 (예: 📌)', 4)),
+      row('표지 사진', coverFile, '게시판 목록에 보이는 썸네일이에요'), row('표지 빼기', h('button', { onclick: () => { set('cover', ''); coverFile.value = ''; toast('표지를 뺐어요'); } }, '빼기'))),
     h('h4', {}, '디자인'),
     h('div', { class: 'group' }, h('b', {}, '배경 화면'), bgBox, row('내 사진으로', bgFile),
       row('색상 구성', seg('theme', [['dark', '다크'], ['light', '라이트']])),
