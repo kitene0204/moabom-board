@@ -158,6 +158,12 @@ function comments(post, ctx) {
 
 // 댓글은 접어 두고 💬를 누르면 편다. 화면을 다시 그려도 펼친 상태는 유지한다.
 const openComments = new Set();
+// 댓글 아이콘: 글자색을 따라가는 선 그림 (이모지는 기기마다 모양이 다르다)
+function bubble() {
+  const icon = h('span', { class: 'bubble', 'aria-hidden': 'true' });
+  icon.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/></svg>';
+  return icon;
+}
 function commentToggle(post, box, full) {
   if (!box) return null;
   box.hidden = !full && !openComments.has(post.id);
@@ -165,7 +171,7 @@ function commentToggle(post, box, full) {
     box.hidden = !box.hidden;
     box.hidden ? openComments.delete(post.id) : openComments.add(post.id);
     button.setAttribute('aria-expanded', String(!box.hidden));
-  } }, '💬 ' + (post.comments?.length || 0));
+  } }, bubble(), String(post.comments?.length || 0));
   return button;
 }
 

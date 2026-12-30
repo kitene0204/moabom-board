@@ -107,6 +107,8 @@ img.att { max-height: 420px; object-fit: contain; cursor: zoom-in; }
 [data-size='wide'] :is(.wall, .lane, .timeline, .grid) .card:not(.full):not(:has(> .att, > .ytthumb)) > .body { -webkit-line-clamp: 9; }
 .card .read-more { align-self: stretch; width: 100%; min-height: 34px; margin: 2px 0 4px; padding: 4px; border: 0; border-radius: 10px; background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; cursor: pointer; }
 .card .read-more[hidden] { display: none; }
+.react.talk { display: inline-flex; align-items: center; gap: 5px; }
+.react.talk .bubble { display: inline-flex; }
 /* 카드 높이 '모두 같게': 그림이 먼저 줄고 그다음 글이 줄어든다. 댓글을 펼친 카드만 길어진다 */
 [data-cards='same'] :is(.wall, .lane, .timeline, .grid) .card:not(.full):not(:has(> .comments:not([hidden]))) { height: calc(var(--card-w) + 60px); min-height: 0; overflow: hidden; }
 [data-cards='same'] :is(.wall, .lane, .timeline, .grid) .card:not(.full):not(:has(> .comments:not([hidden]))) > * { flex-shrink: 0; }
