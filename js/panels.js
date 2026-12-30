@@ -155,6 +155,12 @@ export function slideshow(posts, ctx) {
   const stage = h('div', { class: 'stage' });
   const num = h('span');
   const go = (d) => { i = (i + d + posts.length) % posts.length; stage.replaceChildren(card(posts[i], ctx, { full: true })); num.textContent = `${i + 1} / ${posts.length}`; };
+  ctx.onChange = () => {
+    if (!stage.isConnected) return;
+    posts = posts.map((p) => ctx.posts.find((x) => x.id === p.id)).filter(Boolean);
+    if (!posts.length) return end();
+    i = Math.min(i, posts.length - 1); go(0);
+  };
   let timer = null;
   const auto = h('button', { onclick: () => { timer ? (clearInterval(timer), timer = null) : timer = setInterval(() => go(1), 5000); auto.textContent = timer ? '⏸ 멈춤' : '▶ 자동'; } }, '▶ 자동');
   const end = () => { clearInterval(timer); removeEventListener('keydown', key); show.remove(); ctx.busy = false; };

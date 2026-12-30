@@ -62,8 +62,9 @@ export function modal(title, body, { cls = '', actions = [] } = {}) {
   const key = (e) => { if (e.key === 'Escape' && wrap === [...document.querySelectorAll('.overlay')].pop()) close(); };
   const wrap = h('div', { class: 'overlay' },
     h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-label': title },
-      h('header', {}, h('button', { class: 'icon', 'aria-label': '닫기', onclick: () => close() }, '✕'),
-        h('h2', {}, title), h('div', { class: 'acts' }, actions)),
+      h('header', {},
+        h('h2', {}, title), h('div', { class: 'acts' }, actions),
+        h('button', { class: 'icon', 'aria-label': '닫기', onclick: () => close() }, '✕')),
       h('div', { class: 'modal-body' }, body)));
   addEventListener('keydown', key);
   document.body.append(wrap);

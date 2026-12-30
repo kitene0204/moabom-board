@@ -188,10 +188,10 @@ async function openBoard(code) {
     me.onChange?.();
   };
   me.pickMap = pickMap;
-  me.openPost = (id) => {
+  me.openPost = (id, opts) => {
     const box = h('div');
     const fill = () => { const p = me.posts.find((x) => x.id === id); p ? box.replaceChildren(card(p, me, { full: true })) : m.close(); };
-    const m = modal('게시물', box);
+    const m = modal(me.posts.find((x) => x.id === id)?.subject || '게시물', box, opts);
     me.onChange = () => { if (box.isConnected) fill(); };
     fill();
   };

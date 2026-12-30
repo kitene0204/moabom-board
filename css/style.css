@@ -101,6 +101,12 @@ img.att { max-height: 420px; object-fit: contain; cursor: zoom-in; }
 :is(.wall, .lane, .timeline, .grid) .card:not(.full) > h3 { -webkit-line-clamp: 1; margin: 4px 0 2px; }
 :is(.wall, .lane, .timeline, .grid) .card:not(.full) > .body { -webkit-line-clamp: 2; margin: 4px 0; line-height: 1.45; }
 :is(.wall, .lane, .timeline, .grid) .card:not(.full) .att.link .link-text { padding: 5px 10px; }
+/* 그림·파일이 없는 카드는 남는 자리를 글로 채운다 */
+:is(.wall, .lane, .timeline, .grid) .card:not(.full):not(:has(> .att, > .ytthumb)) > .body { -webkit-line-clamp: 6; }
+:is(.wall, .lane, .timeline, .grid) .card:not(.full):not(:has(> .att, > .ytthumb, > h3)) > .body { -webkit-line-clamp: 7; }
+[data-size='wide'] :is(.wall, .lane, .timeline, .grid) .card:not(.full):not(:has(> .att, > .ytthumb)) > .body { -webkit-line-clamp: 9; }
+.card .read-more { align-self: stretch; width: 100%; min-height: 34px; margin: 2px 0 4px; padding: 4px; border: 0; border-radius: 10px; background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; cursor: pointer; }
+.card .read-more[hidden] { display: none; }
 :is(.wall, .lane, .timeline, .grid) .card:not(.full) > .ytthumb img { height: 100%; }
 .card:not(.full) > h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .card:not(.full) > .body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; cursor: pointer; }

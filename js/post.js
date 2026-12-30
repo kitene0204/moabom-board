@@ -194,13 +194,22 @@ export function card(post, ctx, { draggable = false, full = false } = {}) {
     ] : h('small', {}, '선생님 승인을 기다리는 중')) : null,
     h('footer', {}, reactionBar(post, ctx), commentToggle(post, talk, full)),
     talk);
-  // 줄여서 보이는 글은 누르면 전체를 보여 준다
-  if (!full) el.addEventListener('click', (e) => {
-    if (e.target.closest('button, a, input, textarea, select, form, video, audio, iframe, img')) return;
-    if ([...el.querySelectorAll(':scope > h3, :scope > .body')].some((n) => n.scrollHeight > n.clientHeight + 1)) {
-      modal(post.subject || '게시물', card(post, ctx, { full: true }), { cls: 'wide' });
+  // 줄여서 보이는 글은 누르면 전체를 보여 준다. 잘렸을 때만 '더 보기' 버튼이 나온다
+  if (!full) {
+    const open = () => ctx.openPost(post.id, { cls: 'wide' });
+    const texts = [...el.querySelectorAll(':scope > h3, :scope > .body')];
+    const clipped = () => texts.some((n) => n.scrollHeight > n.clientHeight + 1);
+    if (texts.length) {
+      const more = h('button', { type: 'button', class: 'read-more', hidden: true, onclick: open }, '▼ 더 보기');
+      texts.at(-1).after(more);
+      const watch = new ResizeObserver(() => { more.hidden = !clipped(); });
+      texts.forEach((n) => watch.observe(n));
     }
-  });
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('button, a, input, textarea, select, form, video, audio, iframe, img')) return;
+      if (clipped()) open();
+    });
+  }
   return el;
 }
 
