@@ -12,13 +12,29 @@ let timer = null;
 
 // 표지를 직접 넣지 않은 게시판은 안에 올라온 첫 사진(유튜브는 미리보기 그림)을 쓴다
 const autoCovers = new Map();
+// QR 코드처럼 거의 검정·흰색뿐인 그림은 표지로 쓰지 않는다 (확인할 수 없는 그림은 그냥 쓴다)
+async function looksLikeCode(url) {
+  try {
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.src = await store.resolve(url); await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data;
+    let dark = 0, light = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (hi < 70) dark++; else if (lo > 185) light++;
+    }
+    const n = d.length / 4;
+    return (dark + light) / n > 0.85 && dark / n > 0.2 && light / n > 0.2;
+  } catch { return false; }
+}
 function autoCover(b) {
   const key = b.code + ':' + b.count;
   if (!autoCovers.has(key)) {
-    autoCovers.set(key, b.count === 0 ? Promise.resolve('') : store.get(b.code).then((d) => {
+    autoCovers.set(key, b.count === 0 ? Promise.resolve('') : store.get(b.code).then(async (d) => {
       for (const { approved, attach: a } of d?.posts || []) {
         if (approved === false || !a?.url || !safeUrl(a.url)) continue;
-        if (a.type === 'image') return a.url;
+        if (a.type === 'image') { if (await looksLikeCode(a.url)) continue; return a.url; }
         const yt = youtubeId(a.url);
         if (yt) return `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`;
       }
